@@ -1,0 +1,22 @@
+{
+  "name": "pi-optimize-cna",
+  "version": "0.1.0",
+  "description": "CNA 的 Pi Agent 优化",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./src/index.ts"] },
+  "files": ["src"],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "peerDependencies": { "typebox": "*" },
+  "dependencies": {
+    "undici": "8.12.4"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}
