@@ -1,10 +1,10 @@
 # CNA 的 Pi Agent 优化（PiOptimizeCNA）
 
-Pi 1.11.0 扩展，提供 Tavily 搜索、常驻首输出计时和失败恢复。项目的 `.pi/settings.json` 已引用本地包。进入项目后启动 `pi` 并允许加载项目配置即可使用。
+Pi 1.11.0 扩展，提供 BTW 原生分屏、GPT Fast 切换、Tavily 搜索、常驻首输出计时和失败恢复。项目的 `.pi/settings.json` 已引用本地包。进入项目后启动 `pi` 并允许加载项目配置即可使用。
 
 ## 远程 Bot 安装
 
-在运行 Bot 的用户和 Pi 配置环境中执行以下命令，随后重启 Bot。已在 Pi 1.11.0 上验证。
+以下命令安装已发布的 `v0.1.0`，不含 BTW 和 Fast。如需这两项功能，请使用当前仓库源码。在运行 Bot 的用户和 Pi 配置环境中安装后重启 Bot。
 
 ```sh
 pi install git:github.com/c1589190/PiOptimizeCNA@v0.1.0
@@ -26,6 +26,41 @@ sha256sum -c SHA256SUMS && (
 使用 Tavily 时，在 Bot 服务的运行环境中设置 `TAVILY_API_KEY`，可选设置 `TAVILY_PROXY`。不要将密钥写入仓库。缺少密钥时计时与恢复仍可使用。
 
 本地开发可在仓库根目录运行 `pi -e ./src/index.ts` 临时试用。
+
+## BTW 原生分屏（实验性）
+
+使用 `pi --tui-mode fullscreen`。默认不分屏。在主输入框执行 `/btw 问题`，左侧保留主会话，右侧打开独立旁聊。右侧直接输入问题并回车即可追问。无需 tmux。
+
+| 操作 | 效果 |
+| --- | --- |
+| `/btw`、`/btw on`、`/btw off` | 切换、显示、隐藏右栏；隐藏不取消请求 |
+| `F6`、右侧 `Esc` | 切换焦点、返回主输入框 |
+| 右侧 `PageUp` / `PageDown` | 翻阅旁聊记录 |
+| `/btw stop` | 仅停止旁聊请求 |
+| `/btw clear` | 停止并清空，下一问重新取主会话快照 |
+
+旁聊使用当前模型、推理强度与 Fast 设置，单独消耗额度。首次提问附带主会话最近的用户和助手文字（最多约 24,000 字符），不复制工具结果、图片或思考块，不调用工具。旁聊保存在内存中，不写入主会话；切换模型、切换会话或重载插件会关闭并清空。隐藏后可用 `/btw on` 查看结果。
+
+使用 Pi 1.11.0 原生 HStack 和 ScrollView。恢复主布局需要读取该版本未公开的布局根和焦点接口；不兼容时不发起旁聊请求。普通滚屏模式和 RPC 不支持分屏。
+
+## GPT Fast（默认关闭）
+
+在 Pi 用户配置目录创建 `fast-models.json`（默认 `~/.pi/agent/fast-models.json`），按 `provider/model` 精确列出允许请求 Priority 的线路。例如：
+
+```json
+[
+  "openai-codex/gpt-6.3-astra",
+  "newapi/gpt-6.3-astra"
+]
+```
+
+配置后执行 `/reload`。仅允许名单中的 `gpt-数字…` 模型，且 API 必须是 `openai-codex-responses` 或 `openai-responses`。配置缺失或无效时不启用。
+
+`/fast` 切换，`/fast on` 开启，`/fast off` 关闭。开启后，主会话、BTW 旁聊和上下文压缩请求都会添加 `service_tier: "priority"`，不改变推理强度。
+
+手动 `/compact`、达到阈值的自动压缩和上下文溢出恢复均沿用 Pi 的摘要逻辑。长轮次拆分时，历史摘要和当前轮次摘要都会请求 Priority。如果上游明确拒绝该参数，插件会关闭 Fast，仅用普通档位重试被拒绝的那一段。Fast 关闭时由 Pi 原生处理压缩。
+
+状态栏先显示 `Fast 待确认`，主会话最终响应返回 `priority` 或 `fast` 时显示 `Fast`。仅 `openai-codex/gpt-6.3-astra` 和 `newapi/gpt-6.3-astra` 在请求 Priority 后收到 `default` 也保留 `Fast`，表示继续请求加速，不保证单次请求的实际速度。缺少明确档位显示 `Fast 未确认`。未配置或接口不兼容的模型直接显示 `Fast 不可用`。其他模型收到 `default`、任何模型收到 `flex`、`scale` 或明确拒绝时自动关闭并提示，可用 `/fast on` 重试。切换模型或提供商、开始新会话或重载时重置为关闭。是否提供加速及如何计费取决于中转和上游。
 
 ## Tavily 搜索
 
